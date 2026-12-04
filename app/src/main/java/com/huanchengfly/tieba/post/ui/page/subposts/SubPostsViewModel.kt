@@ -51,7 +51,8 @@ class SubPostsViewModel @Inject constructor() :
 
     override fun dispatchEvent(partialChange: SubPostsPartialChange): UiEvent? =
         when (partialChange) {
-            is SubPostsPartialChange.Load.Success -> SubPostsUiEvent.ScrollToSubPosts
+            is SubPostsPartialChange.Load.Success ->
+                SubPostsUiEvent.ScrollToSubPosts.takeIf { partialChange.scrollToSubPosts }
             else -> null
         }
 
@@ -95,7 +96,8 @@ class SubPostsViewModel @Inject constructor() :
                         page.current_page < page.total_page,
                         page.current_page,
                         page.total_page,
-                        page.total_count
+                        page.total_count,
+                        scrollToSubPosts
                     )
                 }
                 .onStart { emit(SubPostsPartialChange.Load.Start) }
@@ -170,6 +172,7 @@ sealed interface SubPostsUiIntent : UiIntent {
         val postId: Long,
         val subPostId: Long = 0L,
         val page: Int = 1,
+        val scrollToSubPosts: Boolean = true,
     ) : SubPostsUiIntent
 
     data class LoadMore(
@@ -238,6 +241,7 @@ sealed interface SubPostsPartialChange : PartialChange<SubPostsUiState> {
             val currentPage: Int,
             val totalPage: Int,
             val totalCount: Int,
+            val scrollToSubPosts: Boolean = true,
         ) : Load()
 
         data class Failure(val throwable: Throwable) : Load()
