@@ -313,6 +313,16 @@ internal fun ReplyPageContent(
         }
         coroutineScope.launch {
             DatabaseUtil.deleteDraft(hash)
+            val newPostId = it.postId.toLongOrNull() ?: 0L
+            coroutineScope.emitGlobalEvent(
+                GlobalEvent.ReplySuccess(
+                    threadId = threadId,
+                    newPostId = newPostId,
+                    postId = postId,
+                    subPostId = subPostId,
+                    newSubPostId = newPostId.takeIf { postId != null && postId != 0L },
+                )
+            )
             onBack()
         }
     }
