@@ -87,9 +87,9 @@ class ThreadViewModel @Inject constructor() :
             ThreadPartialChange.RemoveFavorite.Success -> ThreadUiEvent.RemoveFavoriteSuccess
             is ThreadPartialChange.Load.Success -> ThreadUiEvent.LoadSuccess(partialChange.currentPage)
 
-            is ThreadPartialChange.LoadMyLatestReply.Success -> ThreadUiEvent.ScrollToLatestReply.takeIf {
-                partialChange.hasNewPost
-            }
+            is ThreadPartialChange.LoadMyLatestReply.Success -> ThreadUiEvent.ScrollToLatestReply(
+                partialChange.targetPostId
+            ).takeIf { partialChange.hasNewPost }
 
             is ThreadPartialChange.DeletePost.Success -> CommonUiEvent.Toast(
                 App.INSTANCE.getString(R.string.toast_delete_success)
@@ -357,6 +357,7 @@ class ThreadViewModel @Inject constructor() :
                         isContinuous = firstLatestPost.floor == curLatestPostFloor + 1,
                         isDesc = isDesc,
                         hasNewPost = response.data_.post_list.any { !curPostIds.contains(it.id) },
+                        targetPostId = postId,
                     )
                 }
                 .onStart { emit(ThreadPartialChange.LoadMyLatestReply.Start) }
@@ -1005,6 +1006,7 @@ sealed interface ThreadPartialChange : PartialChange<ThreadUiState> {
             val isContinuous: Boolean,
             val isDesc: Boolean,
             val hasNewPost: Boolean,
+            val targetPostId: Long,
         ) : LoadMyLatestReply()
 
         data class Failure(
@@ -1266,7 +1268,7 @@ data class ThreadUiState(
 sealed interface ThreadUiEvent : UiEvent {
     data object ScrollToFirstReply : ThreadUiEvent
 
-    data object ScrollToLatestReply : ThreadUiEvent
+    data class ScrollToLatestReply(val postId: Long) : ThreadUiEvent
 
     data class LoadSuccess(
         val page: Int
