@@ -695,9 +695,11 @@ fun ThreadPage(
     }
     viewModel.onEvent<ThreadUiEvent.ScrollToLatestReply> {
         if (curSortType != ThreadSortType.SORT_TYPE_DESC) {
-            lazyListState.animateScrollToItem(2 + data.size)
+            // Skip the latest-replies divider and the whole newly loaded batch.
+            lazyListState.animateScrollToItem(2 + data.size + latestPosts.size)
         } else {
-            lazyListState.animateScrollToItem(1)
+            // In descending order the newest reply is the first item after the divider.
+            lazyListState.animateScrollToItem(2)
         }
     }
     viewModel.onEvent<ThreadUiEvent.LoadSuccess> {
@@ -718,7 +720,9 @@ fun ThreadPage(
     }
 
     onGlobalEvent<GlobalEvent.ReplySuccess>(
-        filter = { it.threadId == threadId }
+        // Floor and sub-post replies are refreshed by SubPostsPage. Their postId
+        // is the target floor ID, not the ID of the newly created reply.
+        filter = { it.threadId == threadId && it.postId == null && it.subPostId == null }
     ) { event ->
         viewModel.send(
             ThreadUiIntent.LoadMyLatestReply(
