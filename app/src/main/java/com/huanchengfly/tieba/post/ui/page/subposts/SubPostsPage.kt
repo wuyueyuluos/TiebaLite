@@ -46,9 +46,11 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.protos.SubPostList
 import com.huanchengfly.tieba.post.api.models.protos.User
 import com.huanchengfly.tieba.post.api.models.protos.bawuType
+import com.huanchengfly.tieba.post.arch.GlobalEvent
 import com.huanchengfly.tieba.post.arch.ImmutableHolder
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.onEvent
+import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.arch.wrapImmutable
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
@@ -158,6 +160,9 @@ internal fun SubPostsContent(
 ) {
     val navigator = LocalNavigator.current
     val account = LocalAccount.current
+    var scrollTargetSubPostId by remember {
+        mutableStateOf(subPostId.takeIf { loadFromSubPost } ?: 0L)
+    }
 
     LazyLoad(key = viewModel, loaded = viewModel.initialized) {
         viewModel.send(
@@ -219,7 +224,10 @@ internal fun SubPostsContent(
 
     viewModel.onEvent<SubPostsUiEvent.ScrollToSubPosts> {
         delay(20)
-        lazyListState.scrollToItem(2 + subPosts.indexOfFirst { it.id == subPostId })
+        val targetIndex = subPosts.indexOfFirst { it.id == scrollTargetSubPostId }
+        if (targetIndex >= 0) {
+            lazyListState.scrollToItem(2 + targetIndex)
+        }
     }
 
     val confirmDeleteDialogState = rememberDialogState()
@@ -275,18 +283,26 @@ internal fun SubPostsContent(
         ReplyDialog(args = currentReplyArgs!!, state = replyDialogState)
     }
 
-//    onGlobalEvent<GlobalEvent.ReplySuccess>(
-//        filter = { it.threadId == threadId && it.postId == postId }
-//    ) { event ->
-//        viewModel.send(
-//            SubPostsUiIntent.Load(
-//                forumId,
-//                threadId,
-//                postId,
-//                subPostId.takeIf { loadFromSubPost } ?: 0L
-//            )
-//        )
-//    }
+    onGlobalEvent<GlobalEvent.ReplySuccess>(
+        filter = {
+            it.threadId == threadId && it.postId == postId
+        }
+    ) { event ->
+        // The API returns the newly-created sub-post id. Load around it so
+        // the just-sent reply is immediately visible, including on later pages.
+        val newSubPostId = event.newSubPostId.takeIf { it != 0L }
+            ?: event.newPostId
+        scrollTargetSubPostId = newSubPostId
+        viewModel.send(
+            SubPostsUiIntent.Load(
+                forumId = forumId,
+                threadId = threadId,
+                postId = postId,
+                subPostId = newSubPostId,
+                page = 1,
+            )
+        )
+    }
 
     fun showReplyDialog(args: ReplyArgs) {
         currentReplyArgs = args
