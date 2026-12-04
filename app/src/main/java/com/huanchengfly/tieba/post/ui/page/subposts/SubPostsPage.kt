@@ -46,9 +46,11 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.api.models.protos.SubPostList
 import com.huanchengfly.tieba.post.api.models.protos.User
 import com.huanchengfly.tieba.post.api.models.protos.bawuType
+import com.huanchengfly.tieba.post.arch.GlobalEvent
 import com.huanchengfly.tieba.post.arch.ImmutableHolder
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.onEvent
+import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.arch.wrapImmutable
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
@@ -275,18 +277,21 @@ internal fun SubPostsContent(
         ReplyDialog(args = currentReplyArgs!!, state = replyDialogState)
     }
 
-//    onGlobalEvent<GlobalEvent.ReplySuccess>(
-//        filter = { it.threadId == threadId && it.postId == postId }
-//    ) { event ->
-//        viewModel.send(
-//            SubPostsUiIntent.Load(
-//                forumId,
-//                threadId,
-//                postId,
-//                subPostId.takeIf { loadFromSubPost } ?: 0L
-//            )
-//        )
-//    }
+    onGlobalEvent<GlobalEvent.ReplySuccess>(
+        filter = { it.threadId == threadId && it.postId == postId }
+    ) {
+        // Refresh this floor's replies in place without triggering the initial
+        // deep-link scroll, so the reader keeps their current position.
+        viewModel.send(
+            SubPostsUiIntent.Load(
+                forumId = forumId,
+                threadId = threadId,
+                postId = postId,
+                subPostId = 0L,
+                scrollToSubPosts = false
+            )
+        )
+    }
 
     fun showReplyDialog(args: ReplyArgs) {
         currentReplyArgs = args
