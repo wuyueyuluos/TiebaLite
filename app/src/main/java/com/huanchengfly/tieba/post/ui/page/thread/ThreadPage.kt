@@ -719,26 +719,9 @@ fun ThreadPage(
         )
     }
 
-    onGlobalEvent<GlobalEvent.ReplySuccess>(
-        // Floor and sub-post replies are refreshed by SubPostsPage. Their postId
-        // is the target floor ID, not the ID of the newly created reply.
-        filter = { it.threadId == threadId && it.postId == null && it.subPostId == null }
-    ) { event ->
-        viewModel.send(
-            ThreadUiIntent.LoadMyLatestReply(
-                threadId = threadId,
-                postId = event.newPostId,
-                forumId = curForumId,
-                isDesc = curSortType == ThreadSortType.SORT_TYPE_DESC,
-                curLatestPostFloor = if (curSortType == ThreadSortType.SORT_TYPE_DESC) {
-                    data.firstOrNull()?.post?.get { floor } ?: 1
-                } else {
-                    data.lastOrNull()?.post?.get { floor } ?: 1
-                },
-                curPostIds = data.map { it.post.get { id } },
-            )
-        )
-    }
+    // Keep the current reading position after replying to the first floor.
+    // Loading the newly posted reply here mutates the visible list (and can
+    // shift LazyColumn item indices), which caused an unexpected jump.
 
     val updateCollectMarkDialogState = rememberDialogState()
     var collectPromptHandled by remember { mutableStateOf(false) }
