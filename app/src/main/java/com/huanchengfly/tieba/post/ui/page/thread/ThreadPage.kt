@@ -695,7 +695,14 @@ fun ThreadPage(
     }
     viewModel.onEvent<ThreadUiEvent.ScrollToLatestReply> {
         if (curSortType != ThreadSortType.SORT_TYPE_DESC) {
-            lazyListState.animateScrollToItem(2 + data.size)
+            // Continuous replies are appended to data; only a non-contiguous
+            // result has the "latest posts" separator before its first item.
+            val targetIndex = if (latestPosts.isNotEmpty()) {
+                2 + data.size
+            } else {
+                data.size
+            }
+            lazyListState.animateScrollToItem(targetIndex)
         } else {
             lazyListState.animateScrollToItem(1)
         }
@@ -718,7 +725,11 @@ fun ThreadPage(
     }
 
     onGlobalEvent<GlobalEvent.ReplySuccess>(
-        filter = { it.threadId == threadId }
+        // Only a reply to the thread itself belongs in the main floor list.
+        // Replies inside a floor are refreshed by SubPostsPage instead.
+        filter = {
+            it.threadId == threadId && it.postId == null && it.subPostId == null
+        }
     ) { event ->
         viewModel.send(
             ThreadUiIntent.LoadMyLatestReply(
