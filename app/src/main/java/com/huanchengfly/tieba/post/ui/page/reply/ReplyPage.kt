@@ -89,6 +89,7 @@ import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.arch.GlobalEvent
 import com.huanchengfly.tieba.post.arch.collectPartialAsState
 import com.huanchengfly.tieba.post.arch.emitGlobalEvent
+import com.huanchengfly.tieba.post.arch.emitGlobalEventSuspend
 import com.huanchengfly.tieba.post.arch.onEvent
 import com.huanchengfly.tieba.post.arch.onGlobalEvent
 import com.huanchengfly.tieba.post.arch.pageViewModel
@@ -314,7 +315,7 @@ internal fun ReplyPageContent(
         coroutineScope.launch {
             DatabaseUtil.deleteDraft(hash)
             val newPostId = it.postId.toLongOrNull() ?: 0L
-            coroutineScope.emitGlobalEvent(
+            emitGlobalEventSuspend(
                 GlobalEvent.ReplySuccess(
                     threadId = threadId,
                     newPostId = newPostId,
