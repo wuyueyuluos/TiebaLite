@@ -566,6 +566,10 @@ fun ThreadPage(
         prop1 = ThreadUiState::isLoadingMore,
         initial = false
     )
+    val isLoadingLatestReply by viewModel.uiState.collectPartialAsState(
+        prop1 = ThreadUiState::isLoadingLatestReply,
+        initial = false
+    )
     val isError by viewModel.uiState.collectPartialAsState(
         prop1 = ThreadUiState::isError,
         initial = false
@@ -653,6 +657,7 @@ fun ThreadPage(
     var waitLoadSuccessAndScrollToFirstReply by remember { mutableStateOf(scrollToReply) }
 
     val lazyListState = rememberLazyListState()
+    var pendingScrollToPostId by remember { mutableStateOf(0L) }
     val bottomSheetState = rememberModalBottomSheetState(
         initialValue = ModalBottomSheetValue.Hidden,
         skipHalfExpanded = true
@@ -694,17 +699,32 @@ fun ThreadPage(
         lazyListState.animateScrollToItem(1)
     }
     viewModel.onEvent<ThreadUiEvent.ScrollToLatestReply> {
-        if (curSortType != ThreadSortType.SORT_TYPE_DESC) {
-            // Continuous replies are appended to data; only a non-contiguous
-            // result has the "latest posts" separator before its first item.
-            val targetIndex = if (latestPosts.isNotEmpty()) {
-                2 + data.size
-            } else {
-                data.size
+        // The ViewModel emits this event before its state reducer runs. Defer
+        // scrolling until the returned post has actually entered the list.
+        pendingScrollToPostId = it.postId
+    }
+    LaunchedEffect(
+        pendingScrollToPostId,
+        data,
+        latestPosts,
+        curSortType,
+        isLoadingLatestReply,
+    ) {
+        val targetPostId = pendingScrollToPostId
+        if (targetPostId != 0L && !isLoadingLatestReply) {
+            val targetIndex = when {
+                curSortType == ThreadSortType.SORT_TYPE_DESC -> 1
+                data.any { it.post.get { id } == targetPostId } ->
+                    1 + data.indexOfFirst { it.post.get { id } == targetPostId }
+                latestPosts.any { it.post.get { id } == targetPostId } ->
+                    2 + data.size + latestPosts.indexOfFirst {
+                        it.post.get { id } == targetPostId
+                    }
+                latestPosts.isNotEmpty() -> 2 + data.size
+                else -> data.size
             }
             lazyListState.animateScrollToItem(targetIndex)
-        } else {
-            lazyListState.animateScrollToItem(1)
+            pendingScrollToPostId = 0L
         }
     }
     viewModel.onEvent<ThreadUiEvent.LoadSuccess> {
