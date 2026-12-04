@@ -221,12 +221,26 @@ internal fun SubPostsContent(
     )
 
     val lazyListState = rememberLazyListState()
+    var pendingScrollToSubPosts by remember { mutableStateOf(false) }
 
     viewModel.onEvent<SubPostsUiEvent.ScrollToSubPosts> {
-        delay(20)
-        val targetIndex = subPosts.indexOfFirst { it.id == scrollTargetSubPostId }
-        if (targetIndex >= 0) {
-            lazyListState.scrollToItem(2 + targetIndex)
+        // Like the main thread list, this event is dispatched before the
+        // ViewModel reducer publishes the newly loaded comments.
+        pendingScrollToSubPosts = true
+    }
+    LaunchedEffect(
+        pendingScrollToSubPosts,
+        subPosts,
+        isRefreshing,
+        scrollTargetSubPostId,
+    ) {
+        if (pendingScrollToSubPosts && !isRefreshing) {
+            val targetIndex = subPosts.indexOfFirst { it.id == scrollTargetSubPostId }
+            when {
+                targetIndex >= 0 -> lazyListState.scrollToItem(2 + targetIndex)
+                scrollTargetSubPostId == 0L -> lazyListState.scrollToItem(1)
+            }
+            pendingScrollToSubPosts = false
         }
     }
 
